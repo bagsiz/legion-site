@@ -327,6 +327,11 @@ prefix = "ctrl+\\, ctrl+g"   <span class="c"># virgülle birden fazla önek</spa
         <li><strong>Daha az komutan turu.</strong> Her bildirim komutana bütün konuşması üzerinden bir tura mal olur. Bu yüzden sıradan bildirimler (bir işçi bitti, bir dal birleştirildi) başka işçiler hâlâ çalışırken bekler (en fazla 10 dakika) ve birlikte gelir. Hatalar ve işçilerin mesajları bekletilmez.</li>
         <li><strong>Daha küçük diff'ler.</strong> Komutan bir işçiye bakarken büyük diff'ler yalnızca değişen dosya listesi olarak gelir; komutan sadece gereken dosyaları ister.</li>
         <li><strong>Temiz yeniden kullanım.</strong> Önceki işi birleştirilmiş bir işçiye ilgisiz yeni bir görev verilirse konuşması temizlenerek (<code>/clear</code>) başlar; eski bağlamı her mesajda taşımaz. Komutan bunu kendisi için de yapar: ona o ana kadarki konuşmayla ilgisiz yeni bir hedef verdiğinizde <code>fresh_start</code> çağırır; Legion o turdan sonra konuşmasını temizler ve yeni hedefi, oturumların ve görev panosunun son durumuyla birlikte ona geri verir.</li>
+        <li><strong>Yalın işçiler.</strong> İşçiler yalnızca Legion'ın araçları ve projenin kendi MCP sunucularıyla (<code>.mcp.json</code>) başlar: hesaba bağlı bağlayıcılar ve eklentiler yüklenmez. Bu, her işçinin her turunda birkaç bin token daha az demek (ölçümümüzde açılışta yaklaşık 46 bin → 37 bin). Komutan tam kurulumunuzla çalışır. Kapatmak için <code>[claude]</code> altında <code>lean_workers = false</code>.</li>
+        <li><strong>Kontrolleri Legion çalıştırır.</strong> <code>.legion/config.toml</code> içine <code>verify = "make test"</code> (herhangi bir komut) yazın. Bir işçi değişiklikle turunu bitirdiğinde Legion bu komutu onun worktree'sinde kendisi çalıştırır. Başarısız olursa çıktının son satırları işçiye geri gider (art arda iki kez; sonra komutana bildirilir); geçerse sonuç işçinin raporuyla komutana ulaşır. İşçilere tam test paketini kendilerinin çalıştırmaması söylenir; uzun test çıktıları konuşmaları doldurmaz.</li>
+        <li><strong>Rutin olaylar için tur harcanmaz.</strong> Bir işçinin tüm görevleri birleşince Legion onu kendisi kapatır (<code>auto_close</code>). Komutan birleştirmeleri ve kapatmaları uyandırılmadan, bir sonraki mesajıyla öğrenir; birleştirme önerip ardından yapacağı bir şey varsa bunu söyler (<code>then</code>) ve onunla uyandırılır.</li>
+        <li><strong>Ucuz inceleme.</strong> Komutan birleştirme önermeden önce <code>review_session</code> çağırır: küçük bir model (<code>review_model</code>, varsayılan Haiku) görevi ve diff'i araçsız, tek seferlik bir çağrıda okur (yalnızca birkaç yüz token ek yük) ve hataları, eksikleri ve eksik testleri bildirir. Komutan yalnızca bir bulgunun ilgili olduğu dosyaları okur.</li>
+        <li><strong>Bağlam göstergesi.</strong> Her panelin başlığı oturumun bağlamının ne kadar büyük olduğunu gösterir (<code>45k</code>; 100 binden sonra turuncu, 150 binden sonra kırmızı), bilgi çubuğu da tüm oturumların kullandığı tokeni. Legion bir oturuma yeni iş vermeden önce bağlamı <code>compact_at</code> değerini (varsayılan 120 bin) geçmişse önce sıkıştırır (<code>/compact</code>). Legion bunu Claude Code'un konuşma kayıtlarından okur, onlara hiç yazmaz.</li>
       </ul>
       <p>En büyük etki yine sizde: paralel işçi sayısını düşük tutun (iki üç). Her biri aynı kodu ayrı ayrı okur.</p>
     </section>
@@ -398,6 +403,8 @@ idle_after = "4s"      <span class="c"># prompt'tan sonra bu kadar sessizlik "bi
 branch_prefix = "legion/"   <span class="c"># oturum dalları legion/&lt;ad&gt;</span>
 max_sessions = 8            <span class="c"># aynı anda en fazla bu kadar çalışır</span>
 idle_sleep = "15m"          <span class="c"># boşta kalan oturumu bu süre sonra uyutur (pil); "0" = hiç</span>
+auto_close = true           <span class="c"># işinin tamamı birleşen işçiyi kapatır</span>
+# verify = "make test"      <span class="c"># Legion bunu işçinin turundan sonra çalıştırır; hata işçiye döner</span>
 info_bar = true             <span class="c"># panellerin üstündeki bilgi satırı: klasör, dal, hesap, modeller, görevler</span>
 <span class="c"># default_agent = "claude"</span>
 
@@ -411,6 +418,9 @@ reduce_motion = true        <span class="c"># Legion oturumlarında spinner anim
 commander_model = "opus"    <span class="c"># opus | sonnet | haiku | model id; "" = Claude Code'un varsayılanı</span>
 worker_model = "sonnet"     <span class="c"># yeni işçiler; komutan basit işlere haiku seçer</span>
 share_memory = true         <span class="c"># bu klasörde düz claude da ortak hafızayı yükler</span>
+lean_workers = true         <span class="c"># işçiler hesap bağlayıcıları ve eklentiler olmadan başlar</span>
+review_model = "haiku"      <span class="c"># review_session diff'leri bu modelle okur</span>
+compact_at = 120000         <span class="c"># bağlamı bunu geçen oturumu yeni işten önce sıkıştırır</span>
 <span class="c"># permission_mode = "acceptEdits"   # default | acceptEdits | plan | auto | bypassPermissions</span>
 <span class="c"># extra_args = ["--model", "opus"]</span>
 

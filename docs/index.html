@@ -327,6 +327,11 @@ prefix = "ctrl+\\, ctrl+g"   <span class="c"># several prefixes, comma-separated
         <li><strong>Fewer commander turns.</strong> Every update costs the commander a turn over its whole conversation, so routine updates (a worker finished, a branch was merged) wait while other workers are still busy (up to 10 minutes) and arrive together. Errors and messages from workers are not held.</li>
         <li><strong>Smaller diffs.</strong> When the commander checks a worker, large diffs come back as a list of changed files; it then asks only for the files it needs.</li>
         <li><strong>Clean reuse.</strong> A worker that gets an unrelated new task after its earlier work was merged starts with a cleared conversation (<code>/clear</code>), so it does not carry the old context into every message. The commander does the same for itself: when you give it a new goal unrelated to the conversation so far, it calls <code>fresh_start</code>; Legion clears its conversation after that turn and hands it back the new goal with the current sessions and task board.</li>
+        <li><strong>Lean workers.</strong> Workers start with only Legion's tools and the project's own MCP servers (<code>.mcp.json</code>): no account-wide connectors and no plugins. That is several thousand tokens less on every turn of every worker (about 46k → 37k at start in our measurement). The commander keeps your full setup. <code>lean_workers = false</code> under <code>[claude]</code> turns it off.</li>
+        <li><strong>Legion runs the checks.</strong> Set <code>verify = "make test"</code> (any command) in <code>.legion/config.toml</code>. When a worker finishes a turn with changes, Legion runs it in the worker's worktree itself. A failure goes back to the worker with the last lines of the output (up to twice in a row, then the commander is told); a pass reaches the commander with the worker's report. Workers are told not to run the full suite themselves, so long test output never fills a conversation.</li>
+        <li><strong>No turns for routine events.</strong> When all of a worker's tasks are merged, Legion closes it itself (<code>auto_close</code>). The commander learns about merges and closings with its next prompt instead of being woken for them; when it proposes a merge and has a next step, it says so (<code>then</code>) and is woken with it.</li>
+        <li><strong>Cheap reviews.</strong> Before proposing a merge the commander calls <code>review_session</code>: a small model (<code>review_model</code>, Haiku by default) reads the task and the diff in a one-shot, tool-less run (a few hundred tokens of overhead) and reports bugs, missing parts and missing tests. The commander reads only the files a finding is about.</li>
+        <li><strong>Context meter.</strong> Each pane title shows how large the session's context is (<code>45k</code>, orange past 100k, red past 150k) and the info bar shows the tokens all sessions used. Before Legion gives a session more work, a context past <code>compact_at</code> (120k by default) is compacted first (<code>/compact</code>). Legion reads this from Claude Code's transcripts and never writes them.</li>
       </ul>
       <p>The biggest lever stays with you: keep the number of parallel workers low (two or three). Each one reads the same code on its own.</p>
     </section>
@@ -398,6 +403,8 @@ idle_after = "4s"      <span class="c"># this long without output after a prompt
 branch_prefix = "legion/"   <span class="c"># session branches are legion/&lt;name&gt;</span>
 max_sessions = 8            <span class="c"># at most this many running at once</span>
 idle_sleep = "15m"          <span class="c"># stop idle sessions after this long to save battery; "0" = never</span>
+auto_close = true           <span class="c"># close a worker once all of its work is merged</span>
+# verify = "make test"      <span class="c"># Legion runs this after a worker's turn; failures go back to it</span>
 info_bar = true             <span class="c"># line above the panes: folder, branch, account, models, tasks</span>
 <span class="c"># default_agent = "claude"</span>
 
@@ -411,6 +418,9 @@ reduce_motion = true        <span class="c"># no spinner animations in Legion's 
 commander_model = "opus"    <span class="c"># opus | sonnet | haiku | a model id; "" = Claude Code's default</span>
 worker_model = "sonnet"     <span class="c"># new workers; the commander picks haiku for simple tasks</span>
 share_memory = true         <span class="c"># plain claude in this folder loads the shared memory too</span>
+lean_workers = true         <span class="c"># workers without account-wide connectors and plugins</span>
+review_model = "haiku"      <span class="c"># review_session reads diffs with this model</span>
+compact_at = 120000         <span class="c"># compact a session past this many context tokens before more work</span>
 <span class="c"># permission_mode = "acceptEdits"   # default | acceptEdits | plan | auto | bypassPermissions</span>
 <span class="c"># extra_args = ["--model", "opus"]</span>
 
